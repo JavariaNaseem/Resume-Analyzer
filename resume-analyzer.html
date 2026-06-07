@@ -1,0 +1,234 @@
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+.app { max-width: 780px; margin: 0 auto; padding: 1.5rem 1rem; font-family: var(--font-sans); }
+.header { text-align: center; margin-bottom: 1.5rem; }
+.header h1 { font-size: 23px; font-weight: 500; color: var(--color-text-primary); }
+.header p { font-size: 13px; color: var(--color-text-secondary); margin-top: 4px; }
+label { font-size: 13px; color: var(--color-text-secondary); display: block; margin-bottom: 5px; }
+textarea { width: 100%; padding: 10px 12px; font-size: 13px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); background: var(--color-background-primary); color: var(--color-text-primary); font-family: var(--font-sans); resize: vertical; margin-bottom: 1rem; }
+.btn { width: 100%; padding: 12px; font-size: 15px; font-weight: 500; background: #185FA5; color: #fff; border: none; border-radius: var(--border-radius-md); cursor: pointer; margin-bottom: 1rem; }
+.btn:hover:not(:disabled) { background: #0C447C; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.err { font-size: 13px; padding: 10px 14px; background: #FCEBEB; color: #A32D2D; border-radius: var(--border-radius-md); margin-bottom: 1rem; display: none; }
+.info { font-size: 13px; padding: 10px 14px; background: #E6F1FB; color: #0C447C; border-radius: var(--border-radius-md); margin-bottom: 1rem; border-left: 3px solid #185FA5; }
+.loading { text-align: center; padding: 2rem; display: none; }
+.spinner { width: 30px; height: 30px; border: 3px solid #ddd; border-top-color: #185FA5; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 10px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading p { font-size: 13px; color: var(--color-text-secondary); }
+.results { display: none; }
+.scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1.2rem; }
+.sc { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 1rem; text-align: center; }
+.sc .lbl { font-size: 11px; color: var(--color-text-secondary); margin-bottom: 6px; }
+.sc .val { font-size: 26px; font-weight: 500; }
+.prog { width: 100%; height: 6px; background: var(--color-border-tertiary); border-radius: 3px; margin-top: 8px; }
+.prog-bar { height: 100%; border-radius: 3px; transition: width 1.2s ease; }
+.card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1.1rem 1.25rem; margin-bottom: 0.9rem; }
+.card-title { font-size: 13px; font-weight: 500; color: var(--color-text-primary); margin-bottom: 10px; display: flex; align-items: center; gap: 7px; }
+.card-body { font-size: 13px; color: var(--color-text-secondary); line-height: 1.8; }
+.tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.tag { padding: 3px 10px; border-radius: 20px; font-size: 12px; background: #E6F1FB; color: #0C447C; }
+.step { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 0.5px solid var(--color-border-tertiary); }
+.step:last-child { border-bottom: none; }
+.step-num { min-width: 22px; height: 22px; border-radius: 50%; background: #185FA5; color: #fff; font-size: 11px; display: flex; align-items: center; justify-content: center; font-weight: 500; margin-top: 1px; }
+.step-text { font-size: 13px; color: var(--color-text-secondary); line-height: 1.6; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 500; }
+.badge-good { background: #EAF3DE; color: #3B6D11; }
+.badge-warn { background: #FAEEDA; color: #854F0B; }
+.badge-bad { background: #FCEBEB; color: #A32D2D; }
+@media (max-width: 480px) { .scores { grid-template-columns: repeat(2, 1fr); } }
+</style>
+
+<div class="app">
+  <h2 class="sr-only">AI Resume Analyzer</h2>
+  <div class="header">
+    <h1><i class="ti ti-file-cv" style="font-size:24px;vertical-align:-4px;margin-right:8px;color:#185FA5" aria-hidden="true"></i>AI Resume Analyzer</h1>
+    <p>Paste your resume below to get ATS score and AI-powered feedback</p>
+  </div>
+
+  <label>Resume Text <span style="color:#A32D2D">*</span></label>
+  <textarea id="cvText" rows="9" placeholder="Paste your resume here...&#10;&#10;Name, contact info, skills, experience, education — all text from your CV/resume."></textarea>
+
+  <label>Job Description (optional)</label>
+  <textarea id="jdText" rows="3" placeholder="Paste the job you are applying for (optional)..."></textarea>
+
+  <div class="err" id="errBox"></div>
+
+  <button class="btn" id="mainBtn" onclick="startAnalysis()">
+    <i class="ti ti-wand" style="font-size:15px;vertical-align:-2px;margin-right:6px" aria-hidden="true"></i>
+    Analyze Resume
+  </button>
+
+  <div class="loading" id="loadBox">
+    <div class="spinner"></div>
+    <p id="loadMsg">Reading your resume...</p>
+  </div>
+
+  <div class="results" id="resBox"></div>
+</div>
+
+<script>
+function analyzeLocally(cv, jd) {
+  const cvL = cv.toLowerCase();
+  const jdL = jd.toLowerCase();
+
+  const techKw = ['html','css','javascript','react','laravel','php','mysql','python','bootstrap','tailwind','jquery','node','git','figma','wordpress','vue','angular','typescript','mongodb','docker','api','sql','linux','photoshop','canva','seo'];
+  const softKw = ['team','leadership','communication','management','problem','creative','analytical','organized','detail'];
+  const actionKw = ['developed','designed','built','created','managed','led','improved','increased','reduced','delivered','implemented','launched','optimized'];
+
+  const foundTech = techKw.filter(k => cvL.includes(k));
+  const foundSoft = softKw.filter(k => cvL.includes(k));
+  const foundAction = actionKw.filter(k => cvL.includes(k));
+
+  const hasContact = /\b[\w.-]+@[\w.-]+\.\w+/.test(cv) || /\d{10,}/.test(cv) || cvL.includes('email') || cvL.includes('phone');
+  const hasEducation = cvL.includes('education') || cvL.includes('university') || cvl.includes('degree') || cvL.includes('bachelor') || cvL.includes('master') || cvL.includes('matric') || cvL.includes('navttc') || cvL.includes('course');
+  const hasExperience = cvL.includes('experience') || cvL.includes('work') || cvL.includes('company') || cvL.includes('job') || cvL.includes('itech') || cvL.includes('developer');
+  const hasSkills = cvL.includes('skill') || foundTech.length > 2;
+  const hasSummary = cvL.includes('summary') || cvL.includes('objective') || cvL.includes('profile') || cvL.includes('about');
+  const wordCount = cv.split(/\s+/).length;
+
+  let score = 40;
+  if (hasContact) score += 10;
+  if (hasEducation) score += 10;
+  if (hasExperience) score += 12;
+  if (hasSkills) score += 10;
+  if (hasSummary) score += 5;
+  if (foundTech.length > 5) score += 8;
+  if (foundAction.length > 2) score += 5;
+  if (wordCount > 200) score += 5;
+  if (wordCount > 400) score += 3;
+  score = Math.min(score, 96);
+
+  let jdMatch = [];
+  if (jd) {
+    jdMatch = foundTech.filter(k => jdL.includes(k));
+    score = Math.min(score + jdMatch.length * 2, 96);
+  }
+
+  const strengths = [];
+  const improvements = [];
+
+  if (hasContact) strengths.push('Contact information is present'); else improvements.push('Add clear contact info — email, phone, LinkedIn');
+  if (hasExperience) strengths.push('Work experience section found'); else improvements.push('Add a dedicated Work Experience section with job titles and dates');
+  if (hasEducation) strengths.push('Education or training mentioned'); else improvements.push('Add your education and certifications clearly');
+  if (hasSkills && foundTech.length > 3) strengths.push('Good technical skills listed (' + foundTech.slice(0,5).join(', ') + '...)'); else improvements.push('List more specific technical skills (languages, frameworks, tools)');
+  if (hasSummary) strengths.push('Professional summary or objective present'); else improvements.push('Add a 2-3 line professional summary at the top');
+  if (foundAction.length > 1) strengths.push('Uses action verbs in experience'); else improvements.push('Start bullet points with action verbs: Developed, Built, Managed, Created...');
+  if (wordCount > 250) strengths.push('Resume has good detail (' + wordCount + ' words)'); else improvements.push('Resume is too short — add more detail to experience and skills (' + wordCount + ' words currently)');
+  if (foundTech.length < 5) improvements.push('Add more relevant technologies and tools to skills section');
+
+  const scoreRating = score >= 80 ? 'good' : score >= 60 ? 'warn' : 'bad';
+  const scoreLabel = score >= 80 ? 'Strong' : score >= 60 ? 'Average' : 'Needs Work';
+
+  const allKw = [...new Set([...foundTech, ...foundSoft, ...foundAction])].slice(0, 12);
+
+  return { score, scoreRating, scoreLabel, strengths, improvements, allKw, wordCount, jdMatch };
+}
+
+const loadMsgs = ['Reading your resume...', 'Checking ATS compatibility...', 'Identifying keywords...', 'Scoring your resume...', 'Generating suggestions...'];
+let loadInt;
+
+function startAnalysis() {
+  const cv = document.getElementById('cvText').value.trim();
+  const jd = document.getElementById('jdText').value.trim();
+  const err = document.getElementById('errBox');
+  err.style.display = 'none';
+
+  if (cv.length < 80) {
+    err.textContent = 'Please paste more resume content (at least a few lines with your name, skills, and experience).';
+    err.style.display = 'block';
+    return;
+  }
+
+  const btn = document.getElementById('mainBtn');
+  btn.disabled = true;
+  document.getElementById('loadBox').style.display = 'block';
+  document.getElementById('resBox').style.display = 'none';
+
+  let mi = 0;
+  document.getElementById('loadMsg').textContent = loadMsgs[0];
+  loadInt = setInterval(() => { mi = (mi + 1) % loadMsgs.length; document.getElementById('loadMsg').textContent = loadMsgs[mi]; }, 900);
+
+  setTimeout(() => {
+    clearInterval(loadInt);
+    try {
+      const r = analyzeLocally(cv, jd);
+      showResults(r);
+    } catch(e) {
+      err.textContent = 'Something went wrong. Please try again.';
+      err.style.display = 'block';
+    }
+    document.getElementById('loadBox').style.display = 'none';
+    btn.disabled = false;
+  }, 3500);
+}
+
+function showResults(r) {
+  const box = document.getElementById('resBox');
+
+  const rwSuggestions = [
+    '• Replace weak phrases like "responsible for" with strong action verbs: "Developed", "Built", "Managed"',
+    '• Quantify your achievements — e.g. "Developed 10+ client websites" instead of "developed websites"',
+    '• Add a LinkedIn profile URL and GitHub link to make your resume more credible',
+    '• Group your skills into categories: Frontend, Backend, Tools & Software',
+    '• If applying internationally, add a brief English professional summary at the top'
+  ];
+
+  box.innerHTML = `
+    <div class="scores">
+      <div class="sc">
+        <div class="lbl">ATS Score</div>
+        <div class="val" style="color:#185FA5" id="atsVal">0%</div>
+        <div class="prog"><div class="prog-bar" id="atsBar" style="width:0%;background:#185FA5"></div></div>
+      </div>
+      <div class="sc">
+        <div class="lbl">Strengths</div>
+        <div class="val" style="color:#1D9E75">${r.strengths.length}</div>
+      </div>
+      <div class="sc">
+        <div class="lbl">To Improve</div>
+        <div class="val" style="color:#BA7517">${r.improvements.length}</div>
+      </div>
+      <div class="sc">
+        <div class="lbl">Keywords</div>
+        <div class="val" style="color:#533AB7">${r.allKw.length}</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><i class="ti ti-chart-bar" style="color:#185FA5" aria-hidden="true"></i>Overall Result <span class="badge badge-${r.scoreRating}" style="margin-left:6px">${r.scoreLabel}</span></div>
+      <div class="card-body">Your resume scored <strong>${r.score}%</strong> on ATS compatibility. ${r.score >= 75 ? 'Your resume is well structured and ready to apply.' : r.score >= 55 ? 'Your resume is decent but has room for improvement before applying.' : 'Your resume needs some key additions before it can compete in ATS systems.'} Resume length: <strong>${r.wordCount} words</strong>. ${r.jdMatch.length > 0 ? 'Matched ' + r.jdMatch.length + ' keywords from job description: ' + r.jdMatch.join(', ') + '.' : ''}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><i class="ti ti-thumb-up" style="color:#1D9E75" aria-hidden="true"></i>Strengths (${r.strengths.length})</div>
+      <div class="card-body">
+        ${r.strengths.map((s,i) => `<div class="step"><div class="step-num">${i+1}</div><div class="step-text">${s}</div></div>`).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><i class="ti ti-tools" style="color:#BA7517" aria-hidden="true"></i>Improvements Needed (${r.improvements.length})</div>
+      <div class="card-body">
+        ${r.improvements.map((s,i) => `<div class="step"><div class="step-num" style="background:#BA7517">${i+1}</div><div class="step-text">${s}</div></div>`).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><i class="ti ti-tags" style="color:#533AB7" aria-hidden="true"></i>Keywords Detected</div>
+      <div class="tags">${r.allKw.length ? r.allKw.map(k => `<span class="tag">${k}</span>`).join('') : '<span style="font-size:13px;color:var(--color-text-secondary)">No strong keywords found — add more technical skills</span>'}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><i class="ti ti-pencil" style="color:#185FA5" aria-hidden="true"></i>Rewrite Suggestions</div>
+      <div class="card-body">${rwSuggestions.slice(0,4).map(s => `<div style="padding:5px 0;border-bottom:0.5px solid var(--color-border-tertiary)">${s}</div>`).join('')}</div>
+    </div>
+  `;
+
+  box.style.display = 'block';
+  setTimeout(() => {
+    document.getElementById('atsVal').textContent = r.score + '%';
+    document.getElementById('atsBar').style.width = r.score + '%';
+  }, 200);
+}
+</script>
